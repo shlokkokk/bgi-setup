@@ -114,30 +114,38 @@ foreach ($item in $filesToCopy) {
 # ------------------------------------------------------------
 # STEP 5: Set up the 'bgi' PowerShell function in the user's profile
 # ------------------------------------------------------------
+# Ensure profile directory exists
+$profileDir = Split-Path $PROFILE -Parent
+if (-not (Test-Path $profileDir)) {
+    New-Item -Path $profileDir -ItemType Directory -Force | Out-Null
+}
 if (-not (Test-Path $PROFILE)) {
     New-Item -Path $PROFILE -ItemType File -Force | Out-Null
 }
 
-$funcBlock = @'
+# Read current profile content
+$profileContent = Get-Content $PROFILE -Raw -ErrorAction SilentlyContinue
+if (-not $profileContent) { $profileContent = "" }
+
+$funcBlock = @"
 
 function bgi {
-    param([string]$file)
-    if (-not $file) { Write-Host "Usage: bgi <filename.c>" -ForegroundColor Yellow; return }
-    $exe = [System.IO.Path]::GetFileNameWithoutExtension($file) + ".exe"
-    g++ $file -o $exe -lbgi -lgdi32 -lcomdlg32 -luuid -loleaut32 -lole32
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Compiled: $exe" -ForegroundColor Green
-        .\$exe
+    param([string]`$file)
+    if (-not `$file) { Write-Host "Usage: bgi <filename.c>" -ForegroundColor Yellow; return }
+    `$exe = [System.IO.Path]::GetFileNameWithoutExtension(`$file) + ".exe"
+    g++ `$file -o `$exe -lbgi -lgdi32 -lcomdlg32 -luuid -loleaut32 -lole32
+    if (`$LASTEXITCODE -eq 0) {
+        Write-Host "Compiled: `$exe" -ForegroundColor Green
+        & ".\\`$exe"
     }
 }
-'@
+"@
 
-$profileContent = Get-Content $PROFILE -Raw -ErrorAction SilentlyContinue
-if ($profileContent -notmatch "function bgi") {
-    Add-Content -Path $PROFILE -Value $funcBlock
-    Write-Host "Added 'bgi' function to PowerShell profile." -ForegroundColor Green
-} else {
+if ($profileContent -match "function\s+bgi") {
     Write-Host "'bgi' function already exists in profile, skipped." -ForegroundColor Yellow
+} else {
+    $funcBlock | Out-File -FilePath $PROFILE -Append -Encoding utf8
+    Write-Host "Added 'bgi' function to PowerShell profile." -ForegroundColor Green
 }
 
 # ------------------------------------------------------------
